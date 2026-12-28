@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>hawas</Name>
+  <Repository>ghcr.io/bdlnaredi/hawas:latest</Repository>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Overview>Sorts a folder of your own video files into complete web series, with a catalogue, missing-episode check and player. Adults only.</Overview>
+  <Category>MediaServer:Video</Category>
+  <WebUI>http://[IP]:[PORT:2707]/</WebUI>
+  <Icon>https://raw.githubusercontent.com/bdlnaredi/hawas/main/app/static/icon.svg</Icon>
+  <Config Name="Web port" Target="2707" Default="2707" Mode="tcp" Type="Port" Display="always" Required="true">2707</Config>
+  <Config Name="Videos" Target="/media" Default="" Mode="ro" Type="Path" Display="always" Required="true"/>
+  <Config Name="Config" Target="/config" Default="/mnt/user/appdata/hawas/config" Mode="rw" Type="Path" Display="advanced" Required="true">/mnt/user/appdata/hawas/config</Config>
+  <Config Name="Minutes between scans" Target="HAWAS_SCAN_MINUTES" Default="30" Type="Variable" Display="advanced">30</Config>
+</Container>

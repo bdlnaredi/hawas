@@ -1,0 +1,11 @@
+services:
+  hawas:
+    build: .
+    image: hawas:local
+    container_name: hawas
+    restart: unless-stopped
+    ports:
+      - "2707:2707"
+    volumes:
+      - /mnt/user/appdata/hawas/config:/config
+      - /mnt/user/media/hawas:/media:ro   # change the left side to your video folder
