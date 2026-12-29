@@ -1,6 +1,11 @@
 """Looks up series details on TMDB (needs the owner's free API key)."""
+import http.client
 import json
 import os
+import re
+import socket
+import ssl
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -15,7 +20,41 @@ class LookupFailed(Exception):
     pass
 
 
+def clean_key(text):
+    """Accepts either TMDB key, even when pasted with spaces, quotes, a label or 'Bearer'."""
+    t = re.sub(r"[\s\"'\u200b-\u200f\u2060\ufeff\u2018-\u201d]", "", text)
+    t = re.sub(r"^(authorization:)?bearer", "", t, flags=re.I)
+    if re.fullmatch(r"[0-9a-fA-F]{32}", t) or re.fullmatch(r"eyJ[\w-]+\.[\w-]+\.[\w-]+", t, re.ASCII):
+        return t
+    raise LookupFailed(f"That doesn't look like a TMDB key ({len(t)} characters). Copy the 32-character "
+                       "API Key, or the long API Read Access Token that starts with eyJ.")
+
+
+def why(e):
+    e = getattr(e, "reason", e)
+    if isinstance(e, socket.gaierror):
+        return "its address couldn't be looked up (DNS)"
+    if isinstance(e, TimeoutError):
+        return "it took too long to answer"
+    if isinstance(e, ssl.SSLError):
+        return f"the secure connection failed: {e}"
+    if isinstance(e, (ConnectionError, http.client.HTTPException)):
+        return "the connection was cut"
+    return str(e) or type(e).__name__
+
+
 def _open(url, headers=None, limit=8_000_000):
+    for attempt in range(3):
+        try:
+            return _once(url, headers, limit)
+        except (OSError, http.client.HTTPException) as e:
+            if attempt == 2:
+                print("tmdb:", type(e).__name__, why(e), flush=True)
+                raise LookupFailed(f"Couldn't reach {urllib.parse.urlparse(url).hostname}: {why(e)}")
+            time.sleep(1 + attempt)
+
+
+def _once(url, headers, limit):
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers=headers or {}), timeout=20) as r:
             return r.read(limit)
@@ -25,8 +64,6 @@ def _open(url, headers=None, limit=8_000_000):
         if e.code == 404:
             raise LookupFailed("TMDB no longer has that entry")
         raise LookupFailed(f"TMDB answered with error {e.code}. Try again later.")
-    except (OSError, ValueError):
-        raise LookupFailed("Couldn't reach TMDB. Some Indian internet providers block it.")
 
 
 def call(key, path, **params):

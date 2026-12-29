@@ -645,8 +645,9 @@ class Handler(BaseHTTPRequestHandler):
             c.execute("UPDATE files SET suggest_id=NULL WHERE suggest_id=?", (num_id(d),))
             c.execute("DELETE FROM series WHERE id=?", (num_id(d),))
         elif u.path == "/api/tmdb/key":
-            k = text(d, "key", 600)
+            k = text(d, "key", 2000)
             if k:
+                k = details.clean_key(k)
                 details.call(k, "/configuration")
             set_meta(c, "tmdb_key", k)
         elif u.path == "/api/tmdb/all":
