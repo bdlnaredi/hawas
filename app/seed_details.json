@@ -1,0 +1,126 @@
+{
+ "replace": [
+  "Anshuman Jha, Tara Alisha Berry",
+  "Naina Chhabra",
+  "Noor Malabika",
+  "Priyanka Haldar",
+  "Platform not confirmed.",
+  "Released 24 March 2025.",
+  "Released 13 October 2023.",
+  "Platform and year come from a weak source.",
+  "One season, 10 episodes. Reported as removed from MX Player."
+ ],
+ "series": {
+  "Mastram": {
+   "actors": "Anshuman Jha, Tara Alisha Berry, Aakash Dabhade, Jagat Rawat, Vipin Sharma",
+   "director": "",
+   "genres": "Comedy, Drama, Fantasy",
+   "plot": "In the 1980s, struggling writer Rajaram finds fame only when he starts writing racy stories under the name Mastram.",
+   "notes": "Released 30 April 2020. Reported as removed from MX Player.",
+   "season_eps": {
+    "1": 10
+   }
+  },
+  "Kundi Mat Khadkao Raja": {
+   "actors": "Naina Chhabra, Sunil Sikand, Akshay Upadhyay, Kamana Newar",
+   "genres": "Drama",
+   "plot": "A young man takes classes at his aunt's home and falls for the teacher, until a neighbour complicates things.",
+   "notes": "Released 24 March 2025.",
+   "season_eps": {
+    "1": 7
+   }
+  },
+  "Dekhi Andekhi": {
+   "notes": "Released 13 October 2023.",
+   "actors": "Noor Malabika, Sanjay Bharadwaj, Raj Singh, Rocky Singh Rajput",
+   "director": "Punit Goyal",
+   "genres": "Drama, Romance",
+   "plot": "A newly married couple's life changes when they get involved with a tenant."
+  },
+  "Pehredaar": {
+   "year": "2022",
+   "actors": "Shyna Khatri, Neha Gupta, Jayshree Gaikwad, Sharanya Jit Kaur, Rani Pari, Priya Gamre",
+   "genres": "Drama",
+   "notes": "Season 1: 30 September 2022. Season 2: November 2022. Season 3: 6 January 2023. Season 4: 16 June 2023. Season 5: 27 October 2023. Reported to have 7 seasons."
+  },
+  "Dunaali": {
+   "actors": "Shubham Deorukhar, Nehal Vadoliya, Prerna Singh, Hitesh Makhija, Babul Bhavsar, Priya Mishra",
+   "director": "Imtiaz Alam, Yatendra Rawat",
+   "genres": "Comedy, Drama",
+   "plot": "Sameer has a rare medical condition, and everyone who learns of it tries to use him.",
+   "notes": "Also spelled Dunali. Part 1 released 13 July 2021 and Part 2 on 20 July 2021. Part 3 followed."
+  },
+  "Biwi Ka Khat": {
+   "actors": "Priyanka Haldar, Shivanshu Sharma, Hiral Radadiya, Rocky Singh Rajput, Charushree Singh",
+   "genres": "Drama, Romance",
+   "plot": "Meenakshi is drawn into letters sent by her servant's wife, and her own marriage starts to suffer.",
+   "notes": "Released 21 April 2025. Platform not confirmed.",
+   "season_eps": {
+    "1": 7
+   }
+  },
+  "Gold Digger": {
+   "platform": "Bulbul Play",
+   "year": "2025",
+   "notes": "Another series with the same name is listed on Atrangii, so check which one your files are."
+  },
+  "Kaali Raat": {
+   "platform": "Bulbul Play",
+   "actors": "Ayushi Bhowmick",
+   "notes": "Release year not confirmed."
+  },
+  "De Dana Dan": {
+   "platform": "Ullu",
+   "year": "2024",
+   "actors": "Rani Pari, Pihu Singh, Malvika Tomar, Bharat Bhatia",
+   "director": "Humayun Abbas",
+   "genres": "Drama, Suspense",
+   "plot": "Radhika, a lifestyle reporter, goes to a village for a story and uncovers its secrets.",
+   "notes": "Part 1 released 19 July 2024, Part 2 on 26 July 2024. Not the 2009 film.",
+   "season_eps": {
+    "1": 6
+   }
+  },
+  "Aamras": {
+   "platform": "Ullu",
+   "year": "2023",
+   "actors": "Farhaan Ansari, Payal Patil, Riya Barde, Bharti Jha, Dharmendra Gupta",
+   "director": "Himanshu Brahmbhatt",
+   "genres": "Drama",
+   "plot": "Vinay, who wants to be an erotic writer, tells his stories to Mrs. Ghosh every day, and she begins to imagine her own.",
+   "notes": "First released April 2023, with more episodes in August 2023."
+  },
+  "Bidaai": {
+   "platform": "Ullu",
+   "year": "2022",
+   "actors": "Pihu Kanojia, Dhiraj Kumar Rai, Pihu Jaiswal, Jayshree Gaikwad",
+   "director": "Bhomik Gaikwad",
+   "genres": "Drama",
+   "notes": "Part of Charmsukh. Season 1: 21 October 2022. Season 2: 12 December 2023.",
+   "season_eps": {
+    "1": 6
+   }
+  },
+  "Tohfa": {
+   "platform": "Ullu",
+   "year": "2023",
+   "actors": "Shyna Khatri, Leena Singh, Pihu Singh, Tarakesh Chauhan",
+   "director": "Humayun Shabbar Abbas",
+   "genres": "Drama, Romance",
+   "plot": "A man visits a village to deliver a gift to his friend's wife and starts falling for her.",
+   "notes": "Part 1 released 13 June 2023."
+  },
+  "Antique": {
+   "platform": "Ullu",
+   "year": "2023",
+   "actors": "Muskan Agarwal, Suhana Khan, Soni Jha, Anupam Gahoi",
+   "director": "Himanshu Brahmbhatt",
+   "genres": "Drama",
+   "plot": "After an accident leaves his wife unable to walk, a man takes over her antique shop and his life goes off course.",
+   "notes": "Part 1 released 1 September 2023, Part 2 on 8 September 2023.",
+   "season_eps": {
+    "1": 9
+   }
+  }
+ }
+}

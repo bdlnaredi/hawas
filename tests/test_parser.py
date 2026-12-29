@@ -31,4 +31,6 @@ class T(unittest.TestCase):
         self.assertEqual(gaps([(1, None, e) for e in (1, 2, 5)]), ["S01 E03", "S01 E04"])
         self.assertEqual(gaps([(1, 1, 1), (1, 1, 2), (1, 2, 3), (1, 2, 4)]), [])
         self.assertEqual(gaps([(1, 1, 1), (1, 1, 2), (1, 2, 1), (1, 2, 3)]), ["S01 Part 2 E02"])
+        self.assertEqual(gaps([(1, None, 1), (1, None, 2)], {"1": 4}), ["S01 E03", "S01 E04"])
+        self.assertEqual(gaps([(1, 1, 1), (1, 2, 1)], {"1": 4}), [])
 unittest.main()

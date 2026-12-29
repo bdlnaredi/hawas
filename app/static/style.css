@@ -21,6 +21,8 @@ label{display:block;font-size:14px;color:var(--dim)}label input,label select,lab
 .cover{aspect-ratio:2/3;border-radius:6px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;font:800 29px/.98 var(--cond);overflow-wrap:anywhere}
 .cover span{font:600 13px/1.2 var(--cond)}
 .c0{background:#d8362a;color:#ffe9c9}.c1{background:#f2b233;color:#3b0f1c}.c2{background:#0f6e6a;color:#ffe9c9}.c3{background:#f0d9bd;color:#b0232b}.c4{background:#5a2a6e;color:#f8cf6a}.c5{background:#24408e;color:#ffd9d0}
+.cover.pic{padding:0}.cover.pic img{width:100%;height:100%;object-fit:cover;display:block}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin:14px 0}.pick button{display:block;text-align:left;height:100%}.pick p{font-weight:400;font-size:14px;margin:6px 0 0;color:var(--dim);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .card .name{font-weight:600;margin-top:8px;line-height:1.3}.card:hover .cover{outline:3px solid var(--cream)}
 .cont{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
 .cont a{background:var(--panel);border-radius:8px;overflow:hidden;padding:14px 16px 0}

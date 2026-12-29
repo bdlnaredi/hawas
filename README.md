@@ -28,6 +28,10 @@ It reads local files only. It has no downloader and no streaming-site sources, a
 
 Close spellings (Kali Raat, Kaali Raat) go together. Anything uncertain waits on the Review page.
 
+## Posters and details
+
+The first 13 series come with cast, year and story. For the rest, add your own free TMDB key in **Settings**. You can also upload a poster, or use a scene from the video, under **Edit details**.
+
 ## Forgot the password
 
 `docker exec hawas python -c "import sqlite3;c=sqlite3.connect('/config/hawas.db');c.execute(\"delete from meta where k='password'\");c.execute('delete from sessions');c.commit()"`

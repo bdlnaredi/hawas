@@ -21,7 +21,7 @@ const size = b => b > 1e9 ? (b / 1e9).toFixed(1) + " GB" : Math.max(1, Math.roun
 const code = e => `Season ${e.season}` + (e.part ? `, Part ${e.part}` : "") + `, Episode ${e.episode}`;
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const status = p => p ? `<span class="st ${p.status}">${{blocked: "Blocked in India", running: "Running", unknown: "Status not confirmed"}[p.status]}</span>` : "";
-const cover = s => `<div class="cover c${s.id % 6}"><div>${esc(s.title)}</div><span>${esc([s.platform, s.year].filter(Boolean).join(", "))}</span></div>`;
+const cover = s => s.poster ? `<div class="cover pic"><img src="/poster/${s.id}?v=${s.poster}" alt="Poster for ${esc(s.title)}" loading="lazy"></div>` : `<div class="cover c${s.id % 6}"><div>${esc(s.title)}</div><span>${esc([s.platform, s.year].filter(Boolean).join(", "))}</span></div>`;
 const card = s => `<a class="card" href="#/series/${s.id}">${cover(s)}<div class="name">${esc(s.title)}</div>
   <small>${s.episodes ? plural(s.episodes, "episode") + (s.missing ? `, ${s.missing} missing` : "") : "No files yet"}</small></a>`;
 
@@ -45,7 +45,7 @@ async function go() {
   try {
     lib = await api("/api/library");
     $("#count").textContent = lib.review || "";
-    const html = await ({"": home, catalogue, platforms, review, series, play, edit}[view] || home)(id);
+    const html = await ({"": home, catalogue, platforms, review, series, play, edit, settings}[view] || home)(id);
     if (me !== turn) { return; }
     main.innerHTML = html.html; html.ready?.(); window.scrollTo(0, 0);
   } catch (e) { if (me === turn && !$("#bar").hidden) main.innerHTML = `<h1>Couldn't open this page</h1><p>${esc(e.message)}</p><a class="btn" href="#/">Back to library</a>`; }
@@ -77,13 +77,13 @@ function watch() {
 function catalogue() {
   const names = [...new Set(lib.series.map(s => s.platform).filter(Boolean))].sort();
   return {html: `<div class="row head"><div><h1>Catalogue</h1><small>${plural(lib.series.length, "series").replace("seriess", "series")}, with or without files</small></div><a class="btn" href="#/edit/new">Add series</a></div>
-    <div class="tools"><input id="q" type="search" placeholder="Search name, actor or notes" aria-label="Search">
+    <div class="tools"><input id="q" type="search" placeholder="Search name, actor or genre" aria-label="Search">
     <select id="p" aria-label="Platform"><option value="">All platforms</option>${names.map(n => `<option>${esc(n)}</option>`).join("")}<option value="?">Platform not known</option></select>
     <select id="s" aria-label="Status"><option value="">Any status</option><option value="blocked">Blocked in India</option><option value="running">Running</option><option value="unknown">Not confirmed</option></select></div><div class="grid" id="list"></div>`,
   ready() {
     const draw = () => {
       const q = $("#q").value.toLowerCase().trim(), p = $("#p").value, st = $("#s").value;
-      const hit = lib.series.filter(s => (!q || [s.title, s.actors, s.notes, s.platform].join(" ").toLowerCase().includes(q))
+      const hit = lib.series.filter(s => (!q || [s.title, s.actors, s.director, s.genres, s.plot, s.notes, s.platform].join(" ").toLowerCase().includes(q))
         && (!p || (p === "?" ? !s.platform : s.platform === p))
         && (!st || (lib.platforms.find(x => x.name === s.platform)?.status || "unknown") === st));
       $("#list").innerHTML = hit.map(card).join("") || `<p class="dim">Nothing matches. Try fewer filters.</p>`;
@@ -116,7 +116,7 @@ async function series(id) {
   let last = "";
   return {html: `<div class="show">${cover(s)}<div><h1>${esc(s.title)}</h1>
     <p class="dim">${esc([s.platform || "Platform not known", s.year].filter(Boolean).join(", "))} ${status(s.platform_info)}</p>
-    ${s.actors ? `<p>With ${esc(s.actors)}</p>` : ""}${s.notes ? `<p>${esc(s.notes)}</p>` : ""}
+    ${s.plot ? `<p>${esc(s.plot)}</p>` : ""}${[["Cast", s.actors], ["Director", s.director], ["Genre", s.genres]].filter(x => x[1]).map(x => `<div><span class="dim">${x[0]}:</span> ${esc(x[1])}</div>`).join("")}${s.notes ? `<p class="dim" style="margin-top:12px">${esc(s.notes)}</p>` : "<br>"}
     <div class="row">${next ? `<a class="btn main" href="#/play/${s.id}-${next.id}">${next.pos ? "Continue" : "Play"} episode ${next.episode}</a>` : ""}<a class="btn" href="#/edit/${s.id}">Edit details</a></div>
     ${s.missing.length ? `<div class="note"><b>Missing:</b> ${esc(s.missing.join(", "))}</div>` : ""}
     ${s.episodes.map(e => { const h = `Season ${e.season}` + (e.part ? `, Part ${e.part}` : ""), t = h === last ? "" : `<h2>${h}</h2>`; last = h;
@@ -131,14 +131,47 @@ function edit(id) {
   return {html: `<h1>${s.id ? "Edit series" : "Add series"}</h1><form class="edit"><label>Name<input name="title" required value="${esc(s.title)}"></label>
     <label>Platform<input name="platform" list="pl" value="${esc(s.platform)}"></label><datalist id="pl">${lib.platforms.map(p => `<option value="${esc(p.name)}">`).join("")}</datalist>
     <label>Year<input name="year" value="${esc(s.year)}"></label><label>Cast<input name="actors" value="${esc(s.actors)}"></label>
-    <label>Notes<textarea name="notes" rows="3">${esc(s.notes)}</textarea></label>
-    <div class="row"><button class="main">Save</button>${s.id ? `<button type="button" id="del">Remove from catalogue</button>` : ""}</div></form>`,
+    <label>Director<input name="director" value="${esc(s.director)}"></label><label>Genre<input name="genres" value="${esc(s.genres)}"></label>
+    <label>Story<textarea name="plot" rows="3">${esc(s.plot)}</textarea></label><label>Notes<textarea name="notes" rows="3">${esc(s.notes)}</textarea></label>
+    <div class="row"><button class="main">Save</button>${s.id ? `<button type="button" id="del">Remove from catalogue</button>` : ""}</div></form>
+    ${s.id ? `<h2>Poster</h2><div class="row"><label class="btn" style="color:inherit">Choose picture<input id="pic" type="file" accept="image/*" hidden></label>${s.episodes ? `<button id="frame">Use a scene from the video</button>` : ""}</div>
+    <h2>Find details online</h2>${lib.tmdb ? `<form id="find" class="row"><input name="q" value="${esc(s.title)}" aria-label="Name to look up" required style="max-width:340px"><button>Search TMDB</button></form><div id="hits" class="pick"></div>` : `<p class="dim">Add a free TMDB key in <a href="#/settings"><u>Settings</u></a> to look up posters and cast.</p>`}` : ""}`,
   ready() {
     $("form").onsubmit = act(async e => { const r = await api("/api/series", {...Object.fromEntries(new FormData(e.target)), id: s.id}); location.hash = "#/series/" + r.id; });
+    if (s.id) {
+      $("#pic").onchange = act(async e => {
+        const f = e.target.files[0]; if (!f) return;
+        const im = await createImageBitmap(f).catch(() => { throw new Error("That picture couldn't be read"); });
+        const k = Math.min(1, 700 / im.width, 1050 / im.height), c = document.createElement("canvas");
+        c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+        await api("/api/poster", {id: s.id, image: c.toDataURL("image/jpeg", .88).split(",")[1]}); location.hash = "#/series/" + s.id; });
+      if ($("#frame")) $("#frame").onclick = act(async () => { await api("/api/poster/frame", {id: s.id}); location.hash = "#/series/" + s.id; });
+      if ($("#find")) $("#find").onsubmit = act(async e => {
+        const hits = await api("/api/tmdb/search", {q: e.target.q.value});
+        $("#hits").innerHTML = hits.map(h => `<button data-t="${h.tmdb_id}">${esc(h.title)} ${h.year ? `(${h.year})` : ""}${h.indian ? "" : " <small>not Indian</small>"}<p>${esc(h.plot || "No description")}</p></button>`).join("") || `<p class="dim">TMDB has nothing by that name.</p>`;
+        $("#hits").querySelectorAll("button").forEach(b => b.onclick = act(async () => { await api("/api/tmdb/apply", {id: s.id, tmdb_id: b.dataset.t}); location.hash = "#/series/" + s.id; })); });
+    }
     let sure = false;
     if (s.id) $("#del").onclick = act(async e => {
       if (!sure) { sure = true; e.target.textContent = "Press again to remove. Files are kept."; return; }
       await api("/api/series/delete", {id: s.id}); location.hash = "#/catalogue"; });
+  }};
+}
+
+function settings() {
+  return {html: `<h1>Settings</h1><h2>Online details</h2><p>Hawas can get posters, cast and episode counts from TMDB. You need your own free key, from the API page in your TMDB account settings.</p>
+    <form class="edit"><label>TMDB key<input name="key" type="password" autocomplete="off" placeholder="${lib.tmdb ? "Key saved. Type a new one to replace it" : ""}" required></label>
+    <div class="row"><button class="main">Save key</button>${lib.tmdb ? `<button type="button" id="all">Look up all series</button><button type="button" id="rm">Remove key</button>` : ""}</div></form>
+    <p id="fs" class="dim" style="margin-top:14px">${esc(lib.fill.message)}</p>
+    <p class="dim">Only exact Indian matches are filled in by themselves, and details you typed are kept. For the rest, open a series, choose Edit details and pick the right one.</p>
+    <small>This product uses the TMDB API but is not endorsed or certified by TMDB.</small>`,
+  ready() {
+    const me = turn, tick = () => { poll = setTimeout(async () => { const l = await api("/api/library").catch(() => null); if (me !== turn) return;
+      if (l) { $("#fs").textContent = l.fill.message; if (!l.fill.running) return; } tick(); }, 1200); };
+    $("form").onsubmit = act(async e => { await api("/api/tmdb/key", {key: e.target.key.value.trim()}); toast("Key saved"); go(); });
+    if (lib.tmdb) { $("#all").onclick = act(async () => { await api("/api/tmdb/all", {}); $("#fs").textContent = "Looking up details"; tick(); });
+      $("#rm").onclick = act(async () => { await api("/api/tmdb/key", {key: ""}); go(); }); }
+    if (lib.fill.running) tick();
   }};
 }
 

@@ -111,11 +111,12 @@ def parse(relpath, platforms=()):
     return {"title": title, "platform": platform, **nums}
 
 
-def gaps(episodes):
+def gaps(episodes, expected=None):
     """episodes: iterable of (season, part, episode). Returns readable missing labels.
 
     Parts that carry on numbering (1-3, then 4-6) are treated as one run;
-    parts that restart at 1 are checked separately.
+    parts that restart at 1 are checked separately. expected ({season: count})
+    also reveals episodes missing from the end.
     """
     seasons = {}
     for s, p, e in episodes:
@@ -129,7 +130,10 @@ def gaps(episodes):
         if len(merged) == total:
             groups = [(0, merged)]
         for p, v in groups:
-            for e in range(1, max(v)):
+            last = max(v)
+            if p == 0:
+                last = max(last, int((expected or {}).get(str(s), 0)))
+            for e in range(1, last + 1):
                 if e not in v:
                     out.append(f"S{s:02d}" + (f" Part {p}" if p else "") + f" E{e:02d}")
     return out

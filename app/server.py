@@ -1,4 +1,5 @@
 """Hawas: catalogue and organiser for a folder of your own video files. Standard library only."""
+import base64
 import hashlib
 import hmac
 import json
@@ -15,6 +16,7 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+import details
 import parser as names
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -44,6 +46,11 @@ CREATE TABLE IF NOT EXISTS progress(file_id INTEGER PRIMARY KEY REFERENCES files
 """
 
 
+EXTRA = {"plot": "TEXT DEFAULT ''", "director": "TEXT DEFAULT ''", "genres": "TEXT DEFAULT ''",
+         "season_eps": "TEXT DEFAULT '{}'", "tmdb_id": "INTEGER", "looked": "REAL DEFAULT 0", "poster": "INTEGER DEFAULT 0"}
+TEXT_FIELDS = ("platform", "year", "actors", "director", "genres", "plot", "notes")
+
+
 def db():
     c = sqlite3.connect(os.path.join(CONFIG, "hawas.db"), timeout=30)
     c.row_factory = sqlite3.Row
@@ -65,8 +72,36 @@ def init():
             for a in aliases:
                 c.execute("INSERT OR IGNORE INTO aliases VALUES(?,?)", (names.key(a), sid))
         set_meta(c, "seeded", "1")
+    have = {r["name"] for r in c.execute("PRAGMA table_info(series)")}
+    for col, kind in EXTRA.items():
+        if col not in have:
+            c.execute(f"ALTER TABLE series ADD COLUMN {col} {kind}")
+    if not meta(c, "details1"):
+        add_known_details(c)
+        set_meta(c, "details1", "1")
     c.commit()
     c.close()
+
+
+def add_known_details(c):
+    """Fills blanks and replaces the first version's placeholder text. Your own edits are kept."""
+    with open(os.path.join(HERE, "seed_details.json"), encoding="utf-8") as f:
+        d = json.load(f)
+    for title, new in d["series"].items():
+        s = c.execute("SELECT s.* FROM series s JOIN aliases a ON a.series_id=s.id WHERE a.key=?",
+                      (names.key(title),)).fetchone()
+        if s:
+            fill(c, s, new, d["replace"])
+
+
+def fill(c, s, new, replace=()):
+    for f in TEXT_FIELDS:
+        if new.get(f) and (not s[f] or s[f] in replace):
+            c.execute(f"UPDATE series SET {f}=? WHERE id=?", (new[f][:1000], s["id"]))
+    if new.get("season_eps") and s["season_eps"] in ("{}", "", None):
+        c.execute("UPDATE series SET season_eps=? WHERE id=?", (json.dumps(new["season_eps"]), s["id"]))
+    if new.get("platform"):
+        c.execute("INSERT OR IGNORE INTO platforms VALUES(?,'unknown','')", (new["platform"],))
 
 
 def meta(c, k):
@@ -195,9 +230,88 @@ def scan():
 def scan_loop():
     while True:
         scan()
+        c = db()
+        ready = bool(tmdb_key(c))
+        c.close()
+        if ready:
+            fill_all()
         if SCAN_MINUTES <= 0:
             return
         time.sleep(SCAN_MINUTES * 60)
+
+
+# ---------- details and posters ----------
+fill_lock = threading.Lock()
+fill_state = {"running": False, "message": ""}
+
+
+def tmdb_key(c):
+    return os.environ.get("HAWAS_TMDB_KEY", "").strip() or meta(c, "tmdb_key") or ""
+
+
+def poster_path(sid):
+    return os.path.join(CONFIG, "posters", f"{int(sid)}.img")
+
+
+def save_poster(c, sid, data):
+    if data[:3] != b"\xff\xd8\xff" and data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise Bad("Use a JPG or PNG picture")
+    if not c.execute("SELECT 1 FROM series WHERE id=?", (sid,)).fetchone():
+        raise Bad("That series is no longer here", 404)
+    os.makedirs(os.path.dirname(poster_path(sid)), exist_ok=True)
+    tmp = poster_path(sid) + ".new"
+    with open(tmp, "wb") as f:
+        f.write(data)
+    os.replace(tmp, poster_path(sid))
+    c.execute("UPDATE series SET poster=? WHERE id=?", (int(time.time() * 1000), sid))
+
+
+def apply_details(c, s, d, new_poster=True):
+    fill(c, s, d)
+    c.execute("UPDATE series SET tmdb_id=?, looked=? WHERE id=?", (d["tmdb_id"], time.time(), s["id"]))
+    if d["poster"] and (new_poster or not s["poster"]):
+        try:
+            save_poster(c, s["id"], details.poster(d["poster"]))
+        except (details.LookupFailed, Bad) as e:
+            print("poster:", s["title"], e, flush=True)
+
+
+def fill_all(again=False):
+    """Looks up series that have no TMDB match yet. Unclear names are left for you to choose."""
+    if not fill_lock.acquire(blocking=False):
+        return
+    fill_state.update(running=True, message="Looking up details")
+    c = db()
+    try:
+        key = tmdb_key(c)
+        if not key:
+            fill_state["message"] = "Add your TMDB key first"
+            return
+        todo = c.execute("SELECT * FROM series WHERE tmdb_id IS NULL" + ("" if again else " AND looked=0")
+                         + " ORDER BY title").fetchall()
+        found = 0
+        for i, s in enumerate(todo, 1):
+            fill_state["message"] = f"Looking up {i} of {len(todo)}"
+            hit = details.sure_match(details.search(key, s["title"]), s["title"], s["year"] or "")
+            if hit:
+                apply_details(c, s, details.fetch(key, hit["tmdb_id"]), new_poster=False)
+                found += 1
+            else:
+                c.execute("UPDATE series SET looked=? WHERE id=?", (time.time(), s["id"]))
+            c.commit()
+            time.sleep(0.1)
+        fill_state["message"] = f"Matched {found} of {len(todo)} series"
+    except details.LookupFailed as e:
+        c.rollback()
+        fill_state["message"] = str(e)
+    except Exception as e:
+        c.rollback()
+        fill_state["message"] = "The lookup stopped. Check the container log."
+        print("details error:", repr(e), flush=True)
+    finally:
+        c.close()
+        fill_state["running"] = False
+        fill_lock.release()
 
 
 # ---------- views ----------
@@ -223,6 +337,12 @@ def episodes(c, sid=None):
     return out
 
 
+def missing(s, eps):
+    if not eps:
+        return []
+    return names.gaps(((e["season"], e["part"], e["episode"]) for e in eps), json.loads(s["season_eps"] or "{}"))
+
+
 def library(c):
     eps = {}
     for e in episodes(c):
@@ -232,7 +352,7 @@ def library(c):
         mine = eps.get(s["id"], [])
         series.append({**dict(s), "episodes": len(mine),
                        "seasons": len({e["season"] for e in mine}),
-                       "missing": len(names.gaps((e["season"], e["part"], e["episode"]) for e in mine)),
+                       "missing": len(missing(s, mine)),
                        "duplicates": sum(len(e["copies"]) - 1 for e in mine)})
         watched = [i for i, e in enumerate(mine) if e["updated"]]
         if watched:
@@ -245,7 +365,7 @@ def library(c):
     return {"series": series, "continue": sorted(cont, key=lambda e: -e["when"])[:12],
             "platforms": [dict(r) for r in c.execute("SELECT * FROM platforms ORDER BY name COLLATE NOCASE")],
             "review": c.execute("SELECT COUNT(*) FROM files WHERE state='review' AND gone=0").fetchone()[0],
-            "scan": scan_state}
+            "scan": scan_state, "fill": fill_state, "tmdb": bool(tmdb_key(c))}
 
 
 class Bad(Exception):
@@ -337,6 +457,8 @@ class Handler(BaseHTTPRequestHandler):
             fn(c, urlparse(self.path))
         except Bad as e:
             self.send(e.code, {"error": str(e)})
+        except details.LookupFailed as e:
+            self.send(502, {"error": str(e)})
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             self.close_connection = True
         except Exception as e:
@@ -371,7 +493,15 @@ class Handler(BaseHTTPRequestHandler):
             eps = episodes(c, int(m[1]))
             p = c.execute("SELECT * FROM platforms WHERE name=?", (s["platform"],)).fetchone()
             return self.send(200, {**dict(s), "episodes": eps, "platform_info": dict(p) if p else None,
-                                   "missing": names.gaps((e["season"], e["part"], e["episode"]) for e in eps)})
+                                   "missing": missing(s, eps)})
+        m = re.fullmatch(r"/poster/(\d+)", u.path)
+        if m:
+            try:
+                with open(poster_path(m[1]), "rb") as f:
+                    data = f.read()
+            except OSError:
+                raise Bad("No poster", 404)
+            return self.send(200, data, "image/png" if data[:4] == b"\x89PNG" else "image/jpeg")
         m = re.fullmatch(r"/(video|convert)/(\d+)", u.path)
         if m:
             r = c.execute("SELECT path FROM files WHERE id=? AND gone=0", (m[2],)).fetchone()
@@ -446,7 +576,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def post(self, c, u):
         n = int(self.headers.get("Content-Length") or 0)
-        if n > 100_000:
+        if n > (3_000_000 if u.path == "/api/poster" else 100_000):
             self.close_connection = True
             raise Bad("Too large", 413)
         raw = self.rfile.read(n)
@@ -493,16 +623,18 @@ class Handler(BaseHTTPRequestHandler):
             title = text(d, "title")
             if not title:
                 raise Bad("Give the series a name")
-            vals = (title, text(d, "platform", 80), text(d, "year", 20), text(d, "actors"), text(d, "notes", 1000))
+            vals = (title, text(d, "platform", 80), text(d, "year", 20), text(d, "actors"), text(d, "notes", 1000),
+                    text(d, "director"), text(d, "genres"), text(d, "plot", 1000))
             if d.get("id"):
-                c.execute("UPDATE series SET title=?,platform=?,year=?,actors=?,notes=? WHERE id=?",
+                c.execute("UPDATE series SET title=?,platform=?,year=?,actors=?,notes=?,director=?,genres=?,plot=? WHERE id=?",
                           (*vals, num_id(d)))
                 c.execute("INSERT OR IGNORE INTO aliases VALUES(?,?)", (names.key(title), num_id(d)))
                 sid = num_id(d)
             else:
                 if c.execute("SELECT 1 FROM aliases WHERE key=?", (names.key(title),)).fetchone():
                     raise Bad("That series is already in the catalogue")
-                sid = add_series(c, *vals)
+                sid = add_series(c, *vals[:5])
+                c.execute("UPDATE series SET director=?,genres=?,plot=? WHERE id=?", (*vals[5:], sid))
             if vals[1]:
                 c.execute("INSERT OR IGNORE INTO platforms VALUES(?,'unknown','')", (vals[1],))
             c.commit()
@@ -512,6 +644,32 @@ class Handler(BaseHTTPRequestHandler):
                          WHERE series_id=? AND state='ok'""", (num_id(d),))
             c.execute("UPDATE files SET suggest_id=NULL WHERE suggest_id=?", (num_id(d),))
             c.execute("DELETE FROM series WHERE id=?", (num_id(d),))
+        elif u.path == "/api/tmdb/key":
+            k = text(d, "key", 600)
+            if k:
+                details.call(k, "/configuration")
+            set_meta(c, "tmdb_key", k)
+        elif u.path == "/api/tmdb/all":
+            if not tmdb_key(c):
+                raise Bad("Add your TMDB key first")
+            threading.Thread(target=fill_all, args=(True,), daemon=True).start()
+        elif u.path == "/api/tmdb/search":
+            if not tmdb_key(c):
+                raise Bad("Add your TMDB key in Settings first")
+            return self.send(200, details.search(tmdb_key(c), text(d, "q", 200)))
+        elif u.path == "/api/tmdb/apply":
+            s = c.execute("SELECT * FROM series WHERE id=?", (num_id(d),)).fetchone()
+            if not s:
+                raise Bad("That series is no longer here", 404)
+            apply_details(c, s, details.fetch(tmdb_key(c), num_id({"id": d.get("tmdb_id")})))
+        elif u.path == "/api/poster":
+            try:
+                data = base64.b64decode(str(d.get("image") or ""), validate=True)
+            except ValueError:
+                raise Bad("That picture couldn't be read")
+            save_poster(c, num_id(d), data)
+        elif u.path == "/api/poster/frame":
+            self.frame_poster(c, num_id(d))
         elif u.path == "/api/platform":
             name = text(d, "name", 80)
             if not name or d.get("status") not in ("blocked", "running", "unknown"):
@@ -528,6 +686,22 @@ class Handler(BaseHTTPRequestHandler):
             raise Bad("Not found", 404)
         c.commit()
         self.send(200, {"ok": True})
+
+    def frame_poster(self, c, sid):
+        eps = episodes(c, sid)
+        if not eps:
+            raise Bad("This series has no video files yet")
+        e = eps[0]
+        at = (e["duration"] or 0) * (0.08 + secrets.randbelow(80) / 100)
+        try:
+            r = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-ss", str(at), "-i", os.path.join(MEDIA, e["file"]),
+                                "-frames:v", "1", "-vf", "scale=-2:900,crop='min(iw,600)':900", "-f", "image2pipe",
+                                "-c:v", "mjpeg", "-q:v", "4", "pipe:1"], capture_output=True, timeout=60)
+        except (OSError, subprocess.SubprocessError):
+            raise Bad("Couldn't take a picture from that video")
+        if not r.stdout:
+            raise Bad("Couldn't take a picture from that video")
+        save_poster(c, sid, r.stdout)
 
     def assign(self, c, d):
         f = c.execute("SELECT * FROM files WHERE id=?", (num_id(d),)).fetchone()
